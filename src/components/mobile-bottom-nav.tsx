@@ -1,9 +1,7 @@
 "use client";
 
-import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useTheme } from "@/components/theme-provider";
 import { useChatState } from "@/components/chat-state-provider";
 import { cn } from "@/lib/utils";
 import { Home, Bot, Settings } from "lucide-react";
@@ -18,43 +16,30 @@ export function MobileBottomNav() {
     const pathname = usePathname();
     const { isActiveChat } = useChatState();
 
-    // Hide when user is in an active chat (has messages)
     if (isActiveChat && pathname === "/chat") return null;
 
     return (
-        <nav
-            className={cn(
-                "fixed bottom-0 left-0 right-0 z-50 md:hidden",
-                "flex items-end justify-around",
-                "pb-[env(safe-area-inset-bottom)]",
-                "bg-white border-t border-[#E5E5E5]",
-                "dark:bg-[#1A1A1A] dark:border-[#2A2A2A]"
-            )}
-        >
-            {navItems.map((item) => {
-                const isActive = pathname === item.href;
-                return (
-                    <Link
-                        key={item.href}
-                        href={item.href}
-                        className={cn(
-                            "flex flex-col items-center justify-center gap-0.5 py-2.5 px-4 min-w-[72px] transition-colors",
-                            isActive
-                                ? "text-[#171717] dark:text-[#EAEAEA]"
-                                : "text-[#171717]/40 dark:text-[#EAEAEA]/40"
-                        )}
-                    >
-                        <item.icon
+        <nav className="fixed bottom-0 left-0 right-0 z-50 md:hidden pb-[env(safe-area-inset-bottom)] bg-background border-t border-border">
+            <div className="flex items-center justify-around h-14">
+                {navItems.map((item) => {
+                    const isActive = pathname === item.href;
+                    return (
+                        <Link
+                            key={item.href}
+                            href={item.href}
                             className={cn(
-                                "w-6 h-6",
+                                "flex flex-col items-center justify-center gap-1 py-1 min-w-[64px] transition-colors",
+                                isActive
+                                    ? "text-foreground"
+                                    : "text-muted-foreground hover:text-foreground"
                             )}
-                        />
-                        <span className="text-[10px] font-medium leading-tight">
-                            {item.label}
-                        </span>
-                    </Link>
-                );
-            })}
+                        >
+                            <item.icon className={cn("size-5", isActive && "stroke-[2.5px]")} />
+                            <span className="text-[10px] font-medium">{item.label}</span>
+                        </Link>
+                    );
+                })}
+            </div>
         </nav>
     );
 }

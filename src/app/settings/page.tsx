@@ -1,40 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
 import { useTheme } from "@/components/theme-provider";
+import { Sun, Moon, Monitor } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Sun, Moon, Monitor, Info } from "lucide-react";
+import {
+    Card,
+    CardContent,
+    CardDescription,
+    CardHeader,
+    CardTitle,
+} from "@/components/ui/card";
 
 export default function SettingsPage() {
-    const [autoCheck, setAutoCheck] = useState<boolean>(true);
-    const [loading, setLoading] = useState(true);
     const [mounted, setMounted] = useState(false);
-    const { theme, setTheme, resolvedTheme } = useTheme();
+    const { theme, setTheme } = useTheme();
 
-    useEffect(() => {
-        setMounted(true);
-    }, []);
-
-    const isDark = mounted ? resolvedTheme === "dark" : false;
-
-    useEffect(() => {
-        const fetchConfig = () => {
-            const savedValue = localStorage.getItem("auto_check_enabled");
-            if (savedValue !== null) {
-                setAutoCheck(savedValue === "true");
-            }
-            setLoading(false);
-        };
-
-        fetchConfig();
-    }, []);
-
-    const handleToggle = (checked: boolean) => {
-        setAutoCheck(checked);
-        localStorage.setItem("auto_check_enabled", String(checked));
-    };
+    useEffect(() => { setMounted(true); }, []);
 
     const themeOptions = [
         { value: "light", label: "Light", icon: Sun },
@@ -42,98 +24,43 @@ export default function SettingsPage() {
         { value: "auto", label: "Auto", icon: Monitor },
     ] as const;
 
+    if (!mounted) return null;
+
     return (
-        <div className={cn(
-            "min-h-[100svh] p-4 md:p-8 pb-24 md:pb-8",
-            "bg-[var(--chat-surface)] text-[var(--chat-text)] dark:bg-background dark:text-foreground"
-        )}>
-            <div className="max-w-2xl mx-auto space-y-6">
+        <div className="min-h-screen bg-background text-foreground pb-24 md:pb-12">
+            <div className="max-w-xl mx-auto px-4 py-8 md:py-12 flex flex-col gap-8">
                 {/* Header */}
-                <div className="flex items-center gap-3">
-                    <div>
-                        <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
-                        <p className={cn(
-                            "text-[14px] mt-1",
-                            "text-muted-foreground dark:text-foreground/50"
-                        )}>Manage your preferences.</p>
-                    </div>
+                <div className="flex flex-col gap-1">
+                    <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
+                    <p className="text-muted-foreground">Configure your Krutim experience.</p>
                 </div>
 
                 {/* Appearance */}
-                <div className={cn(
-                    "rounded-2xl p-5 space-y-4",
-                    "bg-white border border-black/5 dark:bg-[#242424] dark:border dark:border-[#333]"
-                )}>
-                    <h2 className="text-[15px] font-semibold">Appearance</h2>
-                    <div className="grid grid-cols-3 gap-3">
-                        {themeOptions.map((option) => (
-                            <button
-                                key={option.value}
-                                onClick={() => setTheme(option.value)}
-                                className={cn(
-                                    "flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all",
-                                    theme === option.value
-                                        ? "border-blue-500 bg-blue-500/5 dark:bg-blue-500/15"
-                                        : "border-black/5 bg-transparent hover:border-black/15 dark:border-[#333] dark:bg-transparent dark:hover:border-[#444]"
-                                )}
-                            >
-                                <option.icon className={cn(
-                                    "w-[22px] h-[22px]",
-                                    theme === option.value
-                                        ? "text-blue-500"
-                                        : "text-muted-foreground dark:text-foreground/50"
-                                )} />
-                                <span className={cn(
-                                    "text-[13px] font-medium",
-                                    theme === option.value
-                                        ? "text-blue-500"
-                                        : "text-muted-foreground dark:text-foreground/60"
-                                )}>{option.label}</span>
-                            </button>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Monitoring */}
-                <div className={cn(
-                    "rounded-2xl p-5 space-y-4",
-                    "bg-white border border-black/5 dark:bg-[#242424] dark:border dark:border-[#333]"
-                )}>
-                    <h2 className="text-[15px] font-semibold">System Monitoring</h2>
-
-                    <div className={cn(
-                        "flex items-center justify-between p-4 rounded-xl",
-                        "bg-gray-50 border border-black/5 dark:bg-[#1a1a1a] dark:border dark:border-[#333]"
-                    )}>
-                        <div className="space-y-0.5 pr-4">
-                            <Label htmlFor="auto-check" className="text-[14px] font-medium">
-                                Auto Health Checks
-                            </Label>
-                            <p className={cn(
-                                "text-[12px]",
-                                "text-muted-foreground dark:text-foreground/40"
-                            )}>
-                                Monitor model availability automatically.
-                            </p>
+                <Card>
+                    <CardHeader className="pb-3">
+                        <CardTitle className="text-base">Appearance</CardTitle>
+                        <CardDescription>Choose your preferred color theme.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="grid grid-cols-3 gap-3">
+                            {themeOptions.map((option) => (
+                                <button
+                                    key={option.value}
+                                    onClick={() => setTheme(option.value)}
+                                    className={cn(
+                                        "flex flex-col items-center gap-2.5 p-4 rounded-xl border transition-colors",
+                                        theme === option.value
+                                            ? "bg-accent border-foreground text-foreground"
+                                            : "border-border text-muted-foreground hover:bg-muted"
+                                    )}
+                                >
+                                    <option.icon className="size-5" />
+                                    <span className="text-xs font-medium">{option.label}</span>
+                                </button>
+                            ))}
                         </div>
-                        <Switch
-                            id="auto-check"
-                            checked={autoCheck}
-                            onCheckedChange={handleToggle}
-                            disabled={loading}
-                        />
-                    </div>
-
-                    <div className={cn(
-                        "flex items-start gap-2.5 p-3.5 rounded-xl text-[12px]",
-                        "bg-black/[0.03] text-[var(--chat-text)]/70 dark:bg-white/5 dark:text-foreground/60"
-                    )}>
-                        <Info className="w-4 h-4 mt-0.5 shrink-0" />
-                        <p className="leading-relaxed">
-                            Frequent checks may impact rate limits of certain providers.
-                        </p>
-                    </div>
-                </div>
+                    </CardContent>
+                </Card>
             </div>
         </div>
     );
