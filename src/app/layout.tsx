@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Mono } from "next/font/google";
+import { IBM_Plex_Mono, Geist, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import "katex/dist/katex.min.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -8,6 +8,11 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ChatStateProvider } from "@/components/chat-state-provider";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
+import { cn } from "@/lib/utils";
+
+const spaceGroteskHeading = Space_Grotesk({subsets:['latin'],variable:'--font-heading'});
+
+const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
 const ibmPlexMono = IBM_Plex_Mono({
   subsets: ["latin"],
@@ -167,7 +172,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning className={cn("font-sans", geist.variable, spaceGroteskHeading.variable)}>
       <head>
         <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
         <meta name="theme-color" content="#1A1A1A" media="(prefers-color-scheme: dark)" />

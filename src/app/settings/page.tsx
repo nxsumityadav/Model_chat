@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { useTheme } from "@/components/theme-provider";
@@ -21,15 +20,10 @@ export default function SettingsPage() {
     const isDark = mounted ? resolvedTheme === "dark" : false;
 
     useEffect(() => {
-        const fetchConfig = async () => {
-            const { data } = await supabase
-                .from("app_config")
-                .select("value")
-                .eq("key", "auto_check_enabled")
-                .single();
-
-            if (data) {
-                setAutoCheck(data.value === true);
+        const fetchConfig = () => {
+            const savedValue = localStorage.getItem("auto_check_enabled");
+            if (savedValue !== null) {
+                setAutoCheck(savedValue === "true");
             }
             setLoading(false);
         };
@@ -37,12 +31,9 @@ export default function SettingsPage() {
         fetchConfig();
     }, []);
 
-    const handleToggle = async (checked: boolean) => {
+    const handleToggle = (checked: boolean) => {
         setAutoCheck(checked);
-        await supabase
-            .from("app_config")
-            .update({ value: checked })
-            .eq("key", "auto_check_enabled");
+        localStorage.setItem("auto_check_enabled", String(checked));
     };
 
     const themeOptions = [

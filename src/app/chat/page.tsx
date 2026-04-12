@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { supabase } from "@/lib/supabase";
-import { cn } from "@/lib/utils";
+import { cn, uuidv4 } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { useTheme } from "@/components/theme-provider";
 import { useChatState } from "@/components/chat-state-provider";
+import { SUPPORTED_MODELS, Model } from "@/lib/models";
 import { 
   Brain, 
   ChevronDown, 
@@ -42,12 +42,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 
-interface Model {
-    id: string;
-    name: string;
-    status: "available" | "unavailable" | "unknown";
-    model_identifier: string;
-}
+// Model interface is now imported from @/lib/models
 
 interface Message {
     role: "user" | "assistant";
@@ -221,22 +216,40 @@ export default function ChatPage() {
     const { setIsActiveChat, currentSessionId, setCurrentSessionId } = useChatState();
     const isDark = resolvedTheme === "dark";
 
-    const fetchSessionMessages = async (sessionId: string) => {
-        const { data, error } = await supabase
-            .from("chat_messages")
-            .select("*")
-            .eq("session_id", sessionId)
-            .order("created_at", { ascending: true });
-
-        if (data && !error) {
-            setMessages(data.map(m => ({
-                role: m.role as "user" | "assistant",
-                content: m.content || "",
-                reasoning: m.reasoning || "",
-                images: m.images || [],
-                model: m.model || ""
-            })));
+    const fetchSessionMessages = (sessionId: string) => {
+        const key = `chat_messages_${sessionId}`;
+        const saved = sessionStorage.getItem(key);
+        if (saved) {
+            try {
+                const data = JSON.parse(saved);
+                setMessages(data.map((m: any) => ({
+                    role: m.role as "user" | "assistant",
+                    content: m.content || "",
+                    reasoning: m.reasoning || "",
+                    images: m.images || [],
+                    model: m.model || ""
+                })));
+            } catch (e) {
+                console.error("Failed to parse messages from sessionStorage", e);
+            }
+        } else {
+            setMessages([]);
         }
+    };
+
+    const saveMessageToLocal = (sessionId: string, message: Message) => {
+        const key = `chat_messages_${sessionId}`;
+        const saved = sessionStorage.getItem(key);
+        let messages = [];
+        if (saved) {
+            try {
+                messages = JSON.parse(saved);
+            } catch (e) {
+                console.error("Failed to parse existing messages", e);
+            }
+        }
+        messages.push(message);
+        sessionStorage.setItem(key, JSON.stringify(messages));
     };
 
     const getGreeting = () => {
@@ -254,59 +267,54 @@ export default function ChatPage() {
 
     useEffect(() => {
         if (!mounted) return;
-        // Local cache loading for chat history is disabled entirely in favor of Supabase backend session tracking.
-        const fetchModels = async () => {
-            const { data } = await supabase
-                .from("models")
-                .select("id, name, status, model_identifier");
-
+        
+        const loadChat = async () => {
+            try {
+                const response = await fetch("/api/models");
+                if (response.ok) {
+                    const dynamicModels = await response.json();
+                    setModels(dynamicModels);
+                    
+                    if (dynamicModels.length > 0) {
+                        const savedModelId = localStorage.getItem("selected_model_id");
+                        const savedModel = savedModelId ? dynamicModels.find((m: Model) => m.id === savedModelId) : null;
+                        const defaultModel = dynamicModels.find((m: Model) => m.model_identifier.includes("deepseek") || m.model_identifier.includes("gpt-4o"));
+                        setSelectedModel(savedModel || defaultModel || dynamicModels[0]);
+                    }
+                } else {
+                    // Fallback to static if API fails
+                    setModels(SUPPORTED_MODELS);
+                    if (SUPPORTED_MODELS.length > 0) {
+                        const savedModelId = localStorage.getItem("selected_model_id");
+                        const savedModel = savedModelId ? SUPPORTED_MODELS.find((m: Model) => m.id === savedModelId) : null;
+                        setSelectedModel(savedModel || SUPPORTED_MODELS[0]);
+                    }
+                }
+            } catch (e) {
+                console.error("Failed to fetch dynamic models", e);
+                setModels(SUPPORTED_MODELS);
+            }
+            
             // On load, also find or create a session
             let activeSessionId = currentSessionId;
             if (!activeSessionId) {
-                // Determine user tracking logic (for now anonymized relying on localStorage device ID)
+                // Determine user tracking logic
                 let deviceId = localStorage.getItem("device_id");
                 if (!deviceId) {
-                    deviceId = crypto.randomUUID();
+                    deviceId = uuidv4();
                     localStorage.setItem("device_id", deviceId);
                 }
 
-                // Try fetching latest session or create new
-                const { data: sessionData } = await supabase
-                    .from("chat_sessions")
-                    .select("id")
-                    .order('created_at', { ascending: false })
-                    .limit(1)
-                    .single();
-
-                if (sessionData) {
-                    activeSessionId = sessionData.id;
+                // Try fetching latest session or use the default one
+                activeSessionId = sessionStorage.getItem("last_session_id");
+                if (activeSessionId) {
                     setCurrentSessionId(activeSessionId);
-                    await fetchSessionMessages(activeSessionId!);
-                }
-            }
-
-            if (data) {
-                const sorted = [...data].sort((a: Model, b: Model) => (a.name || "").localeCompare(b.name || ""));
-                setModels(sorted);
-                if (sorted.length > 0) {
-                    const savedModelId = localStorage.getItem("selected_model_id");
-                    const savedModel = savedModelId ? sorted.find((m: Model) => m.id === savedModelId) : null;
-                    const defaultModel = sorted.find((m: Model) => m.model_identifier === "grok-4.1-thinking");
-                    setSelectedModel(savedModel || defaultModel || sorted[0]);
+                    fetchSessionMessages(activeSessionId);
                 }
             }
         };
 
-        fetchModels();
-
-        const channel = supabase
-            .channel("model-status-updates")
-            .on("postgres_changes", { event: "UPDATE", schema: "public", table: "models" }, (payload) => {
-                setModels((current) => current.map((m) => m.id === payload.new.id ? { ...m, status: payload.new.status } : m));
-            })
-            .subscribe();
-
-        return () => { supabase.removeChannel(channel); };
+        loadChat();
     }, [mounted]);
 
     // Sync active chat state with bottom nav visibility
@@ -326,9 +334,10 @@ export default function ChatPage() {
         }
     }, [messages, isLoading]);
 
-    const handleClearChat = async () => {
+    const handleClearChat = () => {
         if (currentSessionId) {
-            await supabase.from("chat_sessions").delete().eq("id", currentSessionId);
+            sessionStorage.removeItem(`chat_messages_${currentSessionId}`);
+            sessionStorage.removeItem("last_session_id");
             setCurrentSessionId(null);
         }
         setMessages([]);
@@ -386,11 +395,10 @@ export default function ChatPage() {
     };
 
     const streamResponse = async (modelId: string, chatMessages: Message[], modelName?: string) => {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/chat`, {
+        const response = await fetch(`/api/chat`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
-                "Authorization": `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`
             },
             body: JSON.stringify({
                 model_id: modelId,
@@ -506,16 +514,9 @@ export default function ChatPage() {
             });
         }
 
-        // Save assistant message to DB
+        // Save assistant message locally
         if (currentSessionId) {
-            await supabase.from("chat_messages").insert({
-                session_id: currentSessionId,
-                role: assistantMessage.role,
-                content: assistantMessage.content,
-                reasoning: assistantMessage.reasoning,
-                images: assistantMessage.images,
-                model: assistantMessage.model
-            });
+            saveMessageToLocal(currentSessionId, assistantMessage);
         }
     };
 
@@ -567,25 +568,16 @@ export default function ChatPage() {
         setIsLoading(true);
 
         try {
-            // Lazy load DB Session
+            // Manage session locally
             let activeSessionId = currentSessionId;
             if (!activeSessionId) {
-                const { data } = await supabase.from("chat_sessions").insert({}).select().single();
-                if (data) {
-                    activeSessionId = data.id;
-                    setCurrentSessionId(data.id);
-                }
+                activeSessionId = uuidv4();
+                setCurrentSessionId(activeSessionId);
+                sessionStorage.setItem("last_session_id", activeSessionId);
             }
 
-            // Save user message
-            if (activeSessionId) {
-                await supabase.from("chat_messages").insert({
-                    session_id: activeSessionId,
-                    role: newMessage.role,
-                    content: newMessage.content,
-                    images: newMessage.images
-                });
-            }
+            // Save user message locally
+            saveMessageToLocal(activeSessionId, newMessage);
 
             await streamResponse(selectedModel.id, updatedMessages, selectedModel.name);
         } catch (error: any) {

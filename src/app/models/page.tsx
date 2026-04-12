@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
 import { Badge } from "@/components/ui/badge";
 import { useTheme } from "@/components/theme-provider";
 import { cn } from "@/lib/utils";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, RefreshCw } from "lucide-react";
 
 interface Model {
     id: string;
@@ -54,39 +53,18 @@ export default function ModelsStatusPage() {
 
     useEffect(() => {
         const fetchModels = async () => {
-            const { data } = await supabase
-                .from("models")
-                .select("*");
-            if (data) {
-                const sorted = [...data].sort((a, b) => {
-                    if (a.status === "available" && b.status !== "available") return -1;
-                    if (a.status !== "available" && b.status === "available") return 1;
-                    return (a.name || a.model_identifier || "").localeCompare(b.name || b.model_identifier || "");
-                });
-                setModels(sorted);
+            try {
+                const response = await fetch("/api/models");
+                if (response.ok) {
+                    const data = await response.json();
+                    setModels(data);
+                }
+            } catch (error) {
+                console.error("Failed to fetch models for status page", error);
             }
         };
 
         fetchModels();
-
-        const channel = supabase
-            .channel("model-dashboard-updates")
-            .on(
-                "postgres_changes",
-                { event: "UPDATE", schema: "public", table: "models" },
-                (payload) => {
-                    setModels((current) =>
-                        current.map((m) =>
-                            m.id === payload.new.id ? (payload.new as Model) : m
-                        )
-                    );
-                }
-            )
-            .subscribe();
-
-        return () => {
-            supabase.removeChannel(channel);
-        };
     }, []);
 
     return (
